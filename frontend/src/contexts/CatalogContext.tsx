@@ -5,6 +5,7 @@ import {
   createCategory as apiCreateCategory,
   deactivateCategory as apiDeactivateCategory,
   createProduct as apiCreateProduct,
+  getArchivedProducts,
   getCategories,
   getProducts,
   restoreProduct as apiRestore,
@@ -120,7 +121,9 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         setProducts([])
         setCategories([])
         setArchived([])
-        const [prods, cats] = await Promise.all([getProducts(), getCategories()])
+        // Archived products only reach the team's session; a role without access just sees none.
+        const loadArchived = token && !isDemoSession ? getArchivedProducts(token).catch(() => [] as ProductApi[]) : Promise.resolve([] as ProductApi[])
+        const [prods, cats, archivedProds] = await Promise.all([getProducts(), getCategories(), loadArchived])
         setError(null)
         setProducts(prods)
         setCategories(cats.map((c) => ({
@@ -128,7 +131,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           sortOrder: (c as CategoryApi).sortOrder ?? (c as unknown as { sort_order?: number }).sort_order ?? 0,
           productCount: (c as CategoryApi).productCount ?? (c as unknown as { product_count?: number }).product_count ?? 0,
         })))
-        setArchived([])
+        setArchived(archivedProds)
       } else {
         setError(null)
         const [localProducts, localCats] = await Promise.all([loadLocalProducts(), loadLocalCategories()])

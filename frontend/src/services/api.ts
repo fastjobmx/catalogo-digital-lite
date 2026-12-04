@@ -322,6 +322,12 @@ export async function updateProductVariants(
   })
 }
 
+export async function getArchivedProducts(token: string): Promise<ProductApi[]> {
+  return fetchApi<ProductApi[]>('/api/admin/products/archived', {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+}
+
 export async function restoreProduct(id: number, token: string): Promise<{ success: boolean; id: number }> {
   return fetchApi<{ success: boolean; id: number }>(`/api/admin/products/${id}/restore`, {
     method: 'POST',

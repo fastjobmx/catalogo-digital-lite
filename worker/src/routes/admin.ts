@@ -718,6 +718,38 @@ app.put('/products/:id/variants', adminAuth, requireCapability('inventory.manage
   return c.json({ success: true })
 })
 
+// GET /api/admin/products/archived - Productos archivados de la tienda (bloque «Archivados» del panel)
+app.get('/products/archived', adminAuth, requireRole('admin'), async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT p.id, p.sku, p.name, p.description, p.brand, p.price, p.compare_at_price, p.is_featured, p.image_urls, p.category_id,
+       c.name AS category_name, c.slug AS category_slug,
+       v.id AS variant_id, v.sku AS variant_sku, v.name AS variant_name, v.size AS variant_size, v.color AS variant_color,
+       v.price_override AS variant_price_override, v.stock AS variant_stock, v.is_active AS variant_is_active
+     FROM products p
+     LEFT JOIN categories c ON p.category_id = c.id AND c.store_id = p.store_id
+     LEFT JOIN product_variants v ON v.product_id = p.id AND v.is_active = 1
+     WHERE p.store_id = ? AND p.is_archived = 1
+     ORDER BY p.updated_at DESC, p.id DESC, v.sort_order ASC`,
+  ).bind(c.get('storeId')).all<Record<string, any>>()
+  const byId = new Map<number, Record<string, any>>()
+  for (const row of results || []) {
+    let item = byId.get(row.id)
+    if (!item) {
+      item = {
+        id: row.id, sku: row.sku, name: row.name, description: row.description, brand: row.brand, price: row.price,
+        compareAtPrice: row.compare_at_price, isFeatured: Boolean(row.is_featured), imageUrls: JSON.parse(row.image_urls || '[]'),
+        categoryId: row.category_id, categoryName: row.category_name, categorySlug: row.category_slug, isActive: false, variants: [],
+      }
+      byId.set(row.id, item)
+    }
+    if (row.variant_id != null) item.variants.push({
+      id: row.variant_id, sku: row.variant_sku, name: row.variant_name, size: row.variant_size, color: row.variant_color,
+      priceOverride: row.variant_price_override, stock: row.variant_stock, isActive: Boolean(row.variant_is_active),
+    })
+  }
+  return c.json([...byId.values()])
+})
+
 app.post('/products/:id/restore', adminAuth, requireRole('admin'), async (c) => {
   const id = parseInt(c.req.param('id'))
   if (isNaN(id)) return c.json({ error: 'Invalid ID' }, 400)
