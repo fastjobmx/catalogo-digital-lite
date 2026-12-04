@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { adminAuth, requireCapability, requireRole } from '../middleware/auth'
 import { createAdminToken, validateCredentials, getJwtSecret, isAuthConfigurationReady, isSuperadminEmail, verifyPasswordHash } from '../services/auth'
-import { createCatalogCategory, createCatalogProduct, deactivateCatalogCategory, productLimit, setProductArchived, updateCatalogCategory, updateCatalogProduct, updateStoreConfiguration, updateStoreTemplate, updateVariantStocksById, type AuditContext } from '../services/business'
+import { createCatalogCategory, createCatalogProduct, deactivateCatalogCategory, planProductVariantSync, productLimit, setProductArchived, updateCatalogCategory, updateCatalogProduct, updateStoreConfiguration, updateStoreTemplate, updateVariantStocksById, type AuditContext, type ProductVariantEdit, type VariantSyncPlan } from '../services/business'
 import { normalizeStoreBody } from '../lib/storeMap'
 import { findForeignAssetUrl } from '../lib/assets'
 import { TEMPLATE_KEYS } from '../services/templates'
@@ -570,6 +570,37 @@ async function productLimitResponse(c: Context<Env>) {
  return c.json({ error: 'Your plan product limit was reached. Archive products or change plan.', code: 'PLAN_PRODUCT_LIMIT' }, 409)
 }
 
+const VARIANT_ERRORS: Record<string, string> = {
+ PRODUCT_NOT_FOUND: 'Product not found',
+ INVALID_STOCK: 'El stock de cada variante debe ser un número entero desde 0.',
+ VARIANT_NOT_FOUND: 'Una de las variantes ya no existe. Recarga la página e inténtalo de nuevo.',
+ VARIANT_DUPLICATED: 'Una variante aparece dos veces en el formulario.',
+ VARIANT_SKU_DUPLICATED: 'Dos variantes tienen la misma talla o referencia. Cambia una de ellas.',
+ VARIANTS_REQUIRED: 'El producto necesita al menos una variante. Añade una antes de guardar.',
+}
+
+/** Accepts only the variant fields the product form edits; anything malformed rejects the whole list. */
+function parseVariantEdits(value: unknown): ProductVariantEdit[] | null {
+ if (!Array.isArray(value) || value.length > 200) return null
+ const optionalText = (field: unknown) => field === undefined || field === null || (typeof field === 'string' && field.length <= 120)
+ const edits: ProductVariantEdit[] = []
+ for (const item of value) {
+  if (!item || typeof item !== 'object') return null
+  const row = item as Record<string, unknown>
+  if (row.id !== undefined && row.id !== null && (!Number.isInteger(row.id) || (row.id as number) <= 0)) return null
+  if (row.stock !== undefined && typeof row.stock !== 'number') return null
+  if (row.priceOverride !== undefined && row.priceOverride !== null && (!Number.isInteger(row.priceOverride) || (row.priceOverride as number) < 0)) return null
+  if (![row.sku, row.name, row.size, row.color].every(optionalText)) return null
+  edits.push({
+   id: row.id == null ? undefined : row.id as number,
+   sku: row.sku as string | undefined, name: row.name as string | undefined,
+   size: row.size as string | null | undefined, color: row.color as string | null | undefined,
+   priceOverride: row.priceOverride as number | null | undefined, stock: row.stock as number | undefined,
+  })
+ }
+ return edits
+}
+
 // PUT /api/admin/products/:id - Actualizar producto
 app.put('/products/:id', adminAuth, requireRole('admin'), async (c) => {
  const id = parseInt(c.req.param('id'))
@@ -583,6 +614,23 @@ app.put('/products/:id', adminAuth, requireRole('admin'), async (c) => {
 
  const exists = await c.env.DB.prepare('SELECT id FROM products WHERE id = ? AND store_id = ?').bind(id, c.get('storeId')).first()
  if (!exists) return c.json({ error: 'Product not found' }, 404)
+
+ // The variants typed in "Editar producto" (size, color, stock, added or removed rows) are validated
+ // before anything is written, so a bad row never leaves the product half saved.
+ const rawVariants = (body as Record<string, unknown>).variants
+ let variantPlan: VariantSyncPlan | null = null
+ if (rawVariants !== undefined) {
+  const variants = parseVariantEdits(rawVariants)
+  if (!variants) return c.json({ error: 'Las variantes enviadas no son válidas.', code: 'INVALID_VARIANTS' }, 400)
+  try {
+   variantPlan = await planProductVariantSync(c.env.DB, id, variants, auditContext(c))
+  } catch (error) {
+   const message = error instanceof Error ? VARIANT_ERRORS[error.message] : undefined
+   if (message) return c.json({ error: message, code: (error as Error).message }, (error as Error).message === 'PRODUCT_NOT_FOUND' ? 404 : 400)
+   throw error
+  }
+ }
+
  let updated: boolean
  try {
   updated = await updateCatalogProduct(c.env.DB, { id }, body as Record<string, unknown>, auditContext(c))
@@ -590,10 +638,11 @@ app.put('/products/:id', adminAuth, requireRole('admin'), async (c) => {
   if (error instanceof Error && error.message === 'CATEGORY_NOT_FOUND') return c.json({ error: 'Category not found' }, 400)
   throw error
  }
- if (!updated) {
+ if (variantPlan) await c.env.DB.batch(variantPlan.statements)
+ if (!updated && !variantPlan) {
  return c.json({ error: 'No valid fields to update' }, 400)
  }
- return c.json({ success: true, id })
+ return c.json({ success: true, id, ...(variantPlan ? { variants: variantPlan.summary } : {}) })
 })
 
 // DELETE /api/admin/products/:id - Archivar producto (soft delete)

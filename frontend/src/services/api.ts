@@ -280,6 +280,19 @@ export interface UpdateProductPayload {
  isFeatured?: boolean
  imageUrls?: string[]
  isActive?: boolean
+ /** The full list of variants the product keeps: rows with id edit, rows without id are added, missing rows are hidden. */
+ variants?: ProductVariantEdit[]
+}
+
+/** One variant as "Editar producto" saves it; `stock` is omitted for an existing variant whose stock did not change. */
+export interface ProductVariantEdit {
+ id?: number
+ sku?: string
+ name?: string
+ size?: string | null
+ color?: string | null
+ priceOverride?: number | null
+ stock?: number
 }
 
 export async function updateProduct(id: number, payload: UpdateProductPayload, token: string): Promise<{ success: boolean; id: number }> {
@@ -373,7 +386,7 @@ export async function uploadImage(file: File, folder: string, token: string): Pr
  })
 
  if (!response.ok) {
- const errorData = await response.json().catch(() => ({ error: 'Upload failed' })) as ApiError
+ const errorData = await response.json().catch(() => ({ error: response.status === 413 ? 'La foto pesa más de 5 MB. Usa una más liviana.' : 'No se pudo subir la foto. Inténtalo de nuevo.' })) as ApiError
  throw new Error(errorData.error || `HTTP ${response.status}`)
  }
 

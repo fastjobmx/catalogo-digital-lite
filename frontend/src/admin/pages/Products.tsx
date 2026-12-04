@@ -1,14 +1,18 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { Plus, Search, Package, RotateCcw, Upload, X, Loader2, ChevronLeft } from 'lucide-react'
+import { Plus, Search, Package, RotateCcw, Upload, X, Loader2, ChevronLeft, CheckCircle2 } from 'lucide-react'
 import { useCatalog } from '../../contexts/CatalogContext'
 import { useStore } from '../../contexts/StoreContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { formatMoney } from '../../lib/format'
 import { resolveImageUrl } from '../../lib/imageSources'
 import { uploadImage, type CreateProductPayload, type ProductApi } from '../../services/api'
+import { buildVariantEdits, variantStockError, type ProductFormVariant } from '../../lib/productForm'
 
-const emptyForm = (): CreateProductPayload => ({
+/** The product form keeps each variant's server id so "Editar producto" can save its stock. */
+type ProductForm = Omit<CreateProductPayload, 'variants'> & { variants?: ProductFormVariant[] }
+
+const emptyForm = (): ProductForm => ({
   sku: '',
   name: '',
   description: '',
@@ -27,9 +31,18 @@ export default function Products() {
   const { store, isDemoMode } = useStore()
   const { token, isDemoSession } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
-  const [form, setForm] = useState<CreateProductPayload | null>(null)
+  const [form, setForm] = useState<ProductForm | null>(null)
   const [editing, setEditing] = useState<ProductApi | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const noticeTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), [])
+  const showNotice = (message: string) => {
+    window.clearTimeout(noticeTimer.current)
+    setNotice(message)
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 5000)
+  }
   const [uploading, setUploading] = useState(false)
   const [urlInput, setUrlInput] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -89,35 +102,50 @@ export default function Products() {
     : a.name.localeCompare(b.name, 'es'))
 
   const save = async () => {
-    if (!form) return
+    if (!form || saving) return
     setError(null)
     if (!form.sku || !form.name) {
       setError('El SKU y el nombre son obligatorios.')
       return
     }
+    const stockError = variantStockError(form.variants || [])
+    if (stockError) {
+      setError(stockError)
+      return
+    }
+    setSaving(true)
     try {
-      const payload = {
-        ...form,
-        imageUrls: (form.imageUrls || []).filter(Boolean),
-        variants: (form.variants || []).map((v, i) => ({
-          ...v,
-          sku: v.sku || `${form.sku}-${v.size || i + 1}`,
-        })),
-      }
+      const imageUrls = (form.imageUrls || []).filter(Boolean)
       if (editing) {
-        await updateProduct(editing.id, payload)
+        if (!(form.variants || []).length && editing.variants.length) {
+          setError('El producto necesita al menos una variante. Añade una antes de guardar.')
+          return
+        }
+        const { sku: _sku, variants, ...fields } = form
+        await updateProduct(editing.id, { ...fields, imageUrls, variants: buildVariantEdits(variants || [], editing.variants) })
+        showNotice(`Cambios guardados en «${form.name}».`)
       } else {
         const exists = products.find((p) => p.sku.toLowerCase() === form.sku.toLowerCase())
         if (exists) {
           setError(`La referencia ${form.sku} ya existe. Edítala en lugar de duplicarla.`)
           return
         }
-        await createProduct(payload)
+        await createProduct({
+          ...form,
+          imageUrls,
+          variants: (form.variants || []).map(({ id: _id, ...v }, i) => ({
+            ...v,
+            sku: v.sku || `${form.sku}-${v.size || i + 1}`,
+          })),
+        })
+        showNotice(`Producto «${form.name}» creado.`)
       }
       setForm(null)
       setEditing(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -179,6 +207,14 @@ export default function Products() {
         </select>
       </div>
 
+      {notice && (
+        <div role="status" className="flex items-center gap-3 rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+          <CheckCircle2 size={18} className="shrink-0" />
+          <span className="flex-1">{notice}</span>
+          <button type="button" aria-label="Cerrar aviso" className="text-emerald-700/70 hover:text-emerald-900" onClick={() => setNotice(null)}><X size={16} /></button>
+        </div>
+      )}
+
       {form && (
         <div className="card p-7 border-brand/20 space-y-7 animate-slide-up">
           <div className="flex items-center justify-between border-b border-line pb-5">
@@ -199,7 +235,8 @@ export default function Products() {
           <div className="grid md:grid-cols-3 gap-5">
             <div className="space-y-2">
               <label className="text-[11px] font-bold uppercase tracking-widest text-muted">SKU</label>
-              <input className="input-field" placeholder="SKU-XXXX" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+              <input className="input-field disabled:opacity-60" placeholder="SKU-XXXX" value={form.sku} disabled={Boolean(editing)} title={editing ? 'La referencia no se cambia después de crear el producto.' : undefined} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+              {editing && <p className="text-[11px] text-muted">La referencia no se cambia al editar.</p>}
             </div>
             <div className="space-y-2 md:col-span-2">
               <label className="text-[11px] font-bold uppercase tracking-widest text-muted">Nombre</label>
@@ -306,6 +343,7 @@ export default function Products() {
                 + Añadir variante
               </button>
             </div>
+            {editing && <p className="text-xs text-muted">El stock que cambies aquí se guarda al pulsar Guardar. Si eliminas una variante, deja de verse en la tienda y los pedidos anteriores se conservan.</p>}
             <div className="space-y-3">
               {(form.variants || []).map((v, i) => (
                 <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 bg-canvas rounded-btn border border-line">
@@ -344,7 +382,7 @@ export default function Products() {
           </div>
 
           <div className="flex gap-3 pt-2">
-            <button className="btn-brand px-8" onClick={() => void save()}>Guardar</button>
+            <button className="btn-brand px-8 disabled:opacity-60" disabled={saving} onClick={() => void save()}>{saving ? <><Loader2 size={16} className="animate-spin" /> Guardando…</> : 'Guardar'}</button>
             <button className="btn-ghost px-8" onClick={() => { setForm(null); setEditing(null) }}>Descartar</button>
           </div>
         </div>
@@ -387,6 +425,7 @@ export default function Products() {
                         isFeatured: product.isFeatured,
                         imageUrls: product.imageUrls,
                         variants: product.variants.map((v) => ({
+                          id: v.id,
                           sku: v.sku,
                           name: v.name,
                           size: v.size ?? undefined,

@@ -19,6 +19,7 @@ import {
   type HeadingWeight, type PaletteConfig, resetThemeDesign,
 } from '../../types/theme'
 import { contrastRatio, palettesFromLogoFile, type LogoPaletteOption } from '../../lib/logoPalette'
+import { useUnsavedChangesWarning } from '../../lib/unsavedChanges'
 
 const OVERRIDES_KEY = storeStorageKey('catalogo-lite-store-overrides')
 
@@ -158,6 +159,7 @@ export default function Appearance() {
     favicon: store.favicon || '',
   })
   const [dirty, setDirty] = useState(false)
+  useUnsavedChangesWarning(dirty, 'Tienes cambios de apariencia sin guardar. Si sales ahora se pierden. ¿Salir sin guardar?')
 
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)

@@ -214,6 +214,19 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         isFeatured: payload.isFeatured ?? p.isFeatured,
         imageUrls: payload.imageUrls ?? p.imageUrls,
         isActive: payload.isActive ?? p.isActive,
+        variants: !payload.variants ? p.variants : payload.variants.map((v, i) => {
+          const current = v.id !== undefined ? p.variants.find((existing) => existing.id === v.id) : undefined
+          return {
+            id: current?.id ?? Date.now() + i,
+            sku: current?.sku ?? (v.sku || `${p.sku}-${v.size || i + 1}`),
+            name: v.name || v.size || current?.name || 'Variante',
+            size: v.size ?? null,
+            color: v.color ?? null,
+            priceOverride: current?.priceOverride ?? v.priceOverride ?? null,
+            stock: v.stock ?? current?.stock ?? 0,
+            isActive: true,
+          }
+        }),
       }
       const nextActive = products.map(mapItem)
       setProducts(nextActive)

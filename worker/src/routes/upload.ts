@@ -11,19 +11,19 @@ app.post('/image', adminAuth, async (c) => {
  const folder = (formData.get('folder') as string) || 'products'
 
  if (!file || !(file instanceof File)) {
- return c.json({ error: 'No file provided' }, 400)
+ return c.json({ error: 'No llegó ninguna foto. Elige un archivo e inténtalo de nuevo.', code: 'NO_FILE' }, 400)
  }
 
  // Validar tipo de archivo
  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
  if (!allowedTypes.includes(file.type)) {
- return c.json({ error: 'Invalid file type. Allowed: jpeg, png, webp, gif' }, 400)
+ return c.json({ error: 'Esa foto no sirve: usa una imagen JPG, PNG, WEBP o GIF.', code: 'INVALID_FILE_TYPE' }, 400)
  }
 
  // Validar tamaño máximo (5MB)
  const MAX_SIZE = 5 * 1024 * 1024
  if (file.size > MAX_SIZE) {
- return c.json({ error: 'File too large. Max 5MB' }, 400)
+ return c.json({ error: 'La foto pesa más de 5 MB. Usa una más liviana o redúcela antes de subirla.', code: 'FILE_TOO_LARGE' }, 400)
  }
 
  try {
@@ -43,11 +43,11 @@ app.post('/image', adminAuth, async (c) => {
  key: `stores/${c.get('storeId')}/${folder}/${file.name}`,
  size: file.size,
  type: file.type,
- warning: 'R2 not configured. Using placeholder URL. Configure ASSETS binding for production.',
+ warning: 'El almacenamiento de fotos no está configurado: se usó una imagen de muestra.',
  })
  } catch (err) {
  console.error('Upload failed:', err)
- return c.json({ error: 'Upload failed' }, 500)
+ return c.json({ error: 'No se pudo subir la foto. Inténtalo de nuevo en un momento.', code: 'UPLOAD_FAILED' }, 500)
  }
 })
 

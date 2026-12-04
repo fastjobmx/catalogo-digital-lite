@@ -439,6 +439,99 @@ export async function updateCatalogProduct(
   return true
 }
 
+/** One variant row as the panel's product form sends it: with `id` it edits that variant, without it adds one.
+ * `stock` may be left out for an existing variant so an untouched field never overwrites a concurrent reservation. */
+export type ProductVariantEdit = {
+  id?: number
+  sku?: string
+  name?: string
+  size?: string | null
+  color?: string | null
+  priceOverride?: number | null
+  stock?: number
+}
+
+export type VariantSyncPlan = {
+  statements: D1PreparedStatement[]
+  summary: { updated: number[]; added: string[]; reactivated: number[]; removed: number[] }
+}
+
+/** Validates the variant list typed in the product form and returns the statements that make the product's
+ * active variants match it, without running them. Variants left out are deactivated (never deleted), so past
+ * orders and inventory movements keep their references; stock still goes through the DB triggers. */
+export async function planProductVariantSync(
+  db: D1Database,
+  productId: number,
+  variants: ProductVariantEdit[],
+  context: AuditContext,
+): Promise<VariantSyncPlan> {
+  const product = await db.prepare('SELECT id, sku FROM products WHERE id = ? AND store_id = ? AND is_archived = 0')
+    .bind(productId, context.storeId).first<{ id: number; sku: string }>()
+  if (!product) throw new Error('PRODUCT_NOT_FOUND')
+  const existing = (await db.prepare('SELECT id, sku, is_active FROM product_variants WHERE product_id = ?')
+    .bind(productId).all<{ id: number; sku: string; is_active: number }>()).results || []
+  const byId = new Map(existing.map((variant) => [variant.id, variant]))
+  const text = (value: unknown) => typeof value === 'string' ? value.trim() : ''
+
+  for (const variant of variants) {
+    if (variant.stock !== undefined && (!Number.isInteger(variant.stock) || variant.stock < 0)) throw new Error('INVALID_STOCK')
+    if (variant.id === undefined && variant.stock === undefined) throw new Error('INVALID_STOCK')
+    if (variant.id !== undefined && !byId.has(variant.id)) throw new Error('VARIANT_NOT_FOUND')
+  }
+  const keptIds = variants.flatMap((variant) => variant.id === undefined ? [] : [variant.id])
+  if (new Set(keptIds).size !== keptIds.length) throw new Error('VARIANT_DUPLICATED')
+  if (!variants.length && existing.some((variant) => variant.is_active)) throw new Error('VARIANTS_REQUIRED')
+
+  // A new row whose reference matches a variant that is not kept reuses that row (e.g. a size removed earlier).
+  const reusable = new Map(existing.filter((variant) => !keptIds.includes(variant.id)).map((variant) => [variant.sku, variant.id]))
+  const usedSkus = new Set(existing.filter((variant) => keptIds.includes(variant.id)).map((variant) => variant.sku))
+  const summary: VariantSyncPlan['summary'] = { updated: [], added: [], reactivated: [], removed: [] }
+  const statements: D1PreparedStatement[] = []
+  const updateStatement = (id: number, variant: ProductVariantEdit, index: number) => {
+    const name = text(variant.name) || text(variant.size)
+    const sets = ['name = ?', 'size = ?', 'color = ?', 'is_active = 1', 'sort_order = ?']
+    const values: unknown[] = [name, text(variant.size) || null, text(variant.color) || null, index]
+    if (variant.stock !== undefined) { sets.push('stock = ?'); values.push(variant.stock) }
+    return db.prepare(`UPDATE product_variants SET ${sets.join(', ')}, updated_at = datetime('now') WHERE id = ? AND product_id = ?`)
+      .bind(...values, id, productId)
+  }
+
+  for (const [index, variant] of variants.entries()) {
+    if (variant.id !== undefined) {
+      statements.push(updateStatement(variant.id, variant, index))
+      summary.updated.push(variant.id)
+      continue
+    }
+    const sku = text(variant.sku) || `${product.sku}-${text(variant.size) || index + 1}`
+    if (usedSkus.has(sku)) throw new Error('VARIANT_SKU_DUPLICATED')
+    usedSkus.add(sku)
+    const reuseId = reusable.get(sku)
+    if (reuseId !== undefined) {
+      reusable.delete(sku)
+      keptIds.push(reuseId)
+      statements.push(updateStatement(reuseId, variant, index))
+      summary.reactivated.push(reuseId)
+      continue
+    }
+    statements.push(db.prepare(
+      'INSERT INTO product_variants (product_id, sku, name, size, color, price_override, stock, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(productId, sku, text(variant.name) || text(variant.size), text(variant.size) || null, text(variant.color) || null,
+      variant.priceOverride ?? null, variant.stock, index))
+    summary.added.push(sku)
+  }
+
+  for (const variant of existing) {
+    if (!variant.is_active || keptIds.includes(variant.id)) continue
+    statements.push(db.prepare("UPDATE product_variants SET is_active = 0, updated_at = datetime('now') WHERE id = ? AND product_id = ?")
+      .bind(variant.id, productId))
+    summary.removed.push(variant.id)
+  }
+  statements.push(db.prepare(
+    'INSERT INTO audit_log (action, entity_type, entity_id, payload, performed_by, source, store_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).bind('product_variants_updated', 'product', String(productId), JSON.stringify({ productId, variants, ...summary }), context.actor, context.source, context.storeId))
+  return { statements, summary }
+}
+
 /** Soft-archive or restore a product of the current store. */
 export async function setProductArchived(
   db: D1Database,
