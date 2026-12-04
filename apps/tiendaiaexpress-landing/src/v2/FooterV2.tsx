@@ -35,11 +35,15 @@ const COLUMNS: Col[] = [
     { label: 'Solicitar mi tienda', href: '#contacto' },
   ] },
   { title: 'Ayuda', items: [
+    { label: 'Tutoriales en video', href: '/tutoriales' },
     { label: 'Preguntas frecuentes', href: '#preguntas' },
     { label: 'Condiciones comerciales', href: '#condiciones' },
     { label: 'Contacto', href: '#contacto' },
   ] },
 ]
+
+/** On another page than the home, the section anchors point to the home page ("/#planes"). */
+const onPage = (home: boolean) => (item: Item): Item => (home || !item.href.startsWith('#') ? item : { ...item, href: `/${item.href}` })
 
 function Column({ col }: { col: Col }) {
   return (
@@ -56,7 +60,8 @@ function Column({ col }: { col: Col }) {
   )
 }
 
-export function FooterV2() {
+export function FooterV2({ home = true }: { home?: boolean } = {}) {
+  const columns = COLUMNS.map((col) => ({ ...col, items: col.items.map(onPage(home)) }))
   // Legal pages with a page of their own (the commercial conditions are an anchor of this page, in «Ayuda»).
   const legal = site.legal.filter((l) => l.url && !l.url.startsWith('#'))
   return (
@@ -87,11 +92,11 @@ export function FooterV2() {
           </div>
 
           <nav aria-label="Pie de página" className="grid gap-x-6 gap-y-10 max-md:hidden md:grid-cols-3">
-            {COLUMNS.map((col) => <Column key={col.title} col={col} />)}
+            {columns.map((col) => <Column key={col.title} col={col} />)}
           </nav>
           {/* Phones: one folding row per column. */}
           <nav aria-label="Pie de página" className="-mx-3 grid gap-1 md:hidden">
-            {COLUMNS.map((col) => (
+            {columns.map((col) => (
               <details key={col.title} className="group rounded-2xl open:bg-(--v2-surface) [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-3 text-[0.9375rem] font-semibold">
                   {col.title}

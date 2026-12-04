@@ -45,3 +45,12 @@ Igual que el sitio original: `noindex` por defecto. Con `VITE_INDEXABLE=true` el
 - Precios: siguen saliendo solo de `src/content/plans.ts` (sin cambios de valores). Condiciones de la prueba gratis: `site.trial` en `src/config/site.ts`, leídas de la página `/prueba` en producción.
 - Redacción en tuteo colombiano; `tests/site.spec.ts` falla si reaparece el voseo.
 - Capturas para revisión: `node scripts/screens.mjs http://localhost:4318 tests/screens/nueva`.
+
+## Tutoriales
+
+Página `/tutoriales` (`tutoriales.html`, `src/tutoriales/`, datos en `src/content/tutorials.ts`): los 9 videos de uso del panel, enlazada en el menú y en el pie de la página de inicio.
+
+- **Videos**: copias 720p en `public/videos/tutoriales/` (unos 50 MB, **fuera de git**). El build falla si falta alguno. Se hacen desde la serie entregada (1080p) con:
+  `ffmpeg -i tutorial_NN_….mp4 -vf scale=720:1280:flags=lanczos -c:v libx264 -preset slow -crf 24 -profile:v high -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart public/videos/tutoriales/tutorial_NN_….mp4`
+- **Portadas**: `src/assets/tutoriales/tutorial-NN.webp` (540×960, desde las miniaturas de la serie).
+- Si cambia un video, actualiza su duración en `src/content/tutorials.ts`. Caché de los videos: un día (`/videos/*` en `_headers`).

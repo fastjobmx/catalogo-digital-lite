@@ -13,3 +13,5 @@ tests/screens/
 # Lighthouse: only the reports measured on the published site are kept
 tests/lighthouse/*
 !tests/lighthouse/live-*.report.html
+# Tutorial videos (~50 MB): 720p copies made from the delivered series, see README «Tutoriales»
+public/videos/

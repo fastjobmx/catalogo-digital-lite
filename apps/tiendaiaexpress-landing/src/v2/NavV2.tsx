@@ -1,6 +1,7 @@
 // Header of the V2 prototype. Same behaviour as the official Nav (src/sections/Nav.tsx, untouched):
 // one row on desktop, an accessible dialog on smaller screens, one trial button and one panel link.
-// Only the list of links changes: five destinations that exist on this page.
+// Only the list of links changes: the sections of the home page and the tutorials page.
+// On another page (home={false}) the section anchors point to the home page ("/#planes").
 import { useEffect, useRef, useState } from 'react'
 import { site } from '../config/site'
 import { Logo } from '../components/brand/Logo'
@@ -12,9 +13,12 @@ export const navV2 = [
   { href: '#tiendas', label: 'Tiendas' },
   { href: '#planes', label: 'Planes' },
   { href: '#preguntas', label: 'Preguntas' },
+  { href: '/tutoriales', label: 'Tutoriales' },
 ]
 
-export function NavV2() {
+export function NavV2({ home = true, current }: { home?: boolean; current?: string } = {}) {
+  const to = (href: string) => (home || !href.startsWith('#') ? href : `/${href}`)
+  const here = (href: string) => (href === current ? { 'aria-current': 'page' as const } : {})
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -52,14 +56,14 @@ export function NavV2() {
       <a href="#contenido" className="sr-only-focusable fixed left-4 top-4 z-[70] rounded-full bg-(--v2-text) px-5 py-3 font-semibold text-(--v2-bg)">Saltar al contenido</a>
       <header className={`fixed inset-x-0 top-0 z-50 border-b bg-[rgba(0,0,0,.78)] backdrop-blur-xl backdrop-saturate-150 transition-[border-color] duration-300 ${scrolled || open ? 'border-white/10' : 'border-transparent'}`}>
         <div className="mx-auto flex h-12 w-full max-w-[64rem] items-center justify-between gap-4 px-5 sm:px-6">
-          <a href="#inicio" className="shrink-0 rounded-lg" aria-label="TiendIA Exprés, ir al inicio">
+          <a href={home ? '#inicio' : '/'} className="shrink-0 rounded-lg" aria-label="TiendIA Exprés, ir al inicio">
             <Logo priority />
           </a>
           <nav aria-label="Principal" className="hidden flex-1 justify-center lg:flex">
             <ul className="flex items-center gap-2">
               {navV2.map((item) => (
                 <li key={item.href}>
-                  <a href={item.href} className="whitespace-nowrap rounded-full px-3 py-2 text-[0.8125rem] text-[#d2d2d7] transition-colors hover:text-white">{item.label}</a>
+                  <a href={to(item.href)} {...here(item.href)} className="whitespace-nowrap rounded-full px-3 py-2 text-[0.8125rem] text-[#d2d2d7] transition-colors hover:text-white aria-[current=page]:text-white">{item.label}</a>
                 </li>
               ))}
             </ul>
@@ -96,7 +100,7 @@ export function NavV2() {
           <ul className="divide-y divide-(--v2-line) border-y border-(--v2-line)">
             {navV2.map((item) => (
               <li key={item.href}>
-                <a href={item.href} onClick={close} className="flex min-h-14 items-center justify-between py-3 text-[1.25rem] font-semibold tracking-[-0.02em] hover:text-(--v2-muted)">
+                <a href={to(item.href)} {...here(item.href)} onClick={close} className="flex min-h-14 items-center justify-between py-3 text-[1.25rem] font-semibold tracking-[-0.02em] hover:text-(--v2-muted)">
                   {item.label}
                   <Icon name="arrowRight" size={18} className="text-(--v2-subtle)" />
                 </a>

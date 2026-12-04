@@ -8,7 +8,7 @@ import { extname, join, normalize, resolve } from 'node:path'
 
 const root = resolve('dist')
 const port = Number(process.argv[2] || 4318)
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.svg': 'image/svg+xml' }
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' }
 const compressible = new Set(['.html', '.js', '.css', '.json', '.txt', '.xml', '.svg'])
 
 function parseHeaders(text) {

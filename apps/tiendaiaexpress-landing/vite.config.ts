@@ -4,8 +4,9 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-/** Legal pages: one HTML file each at the root of dist/, served by Cloudflare Pages without ".html". */
-const LEGAL_PAGES = ['terminos-y-condiciones', 'servicios-adicionales']
+/** Pages besides the home (legal pages and /tutoriales): one HTML file each at the root of dist/, served by
+ * Cloudflare Pages without ".html". */
+const LEGAL_PAGES = ['terminos-y-condiciones', 'servicios-adicionales', 'tutoriales']
 
 // Runs before first paint: picks the cinematic or the still layout without layout shift.
 const MOTION_SCRIPT = "document.documentElement.classList.add(window.matchMedia('(prefers-reduced-motion: reduce)').matches?'still':'motion')"
@@ -79,6 +80,10 @@ function seo(siteUrl: string, allowIndexing: boolean, noindexHosts: string[], v2
         '',
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+        // Tutorial videos (/tutoriales): stable names, replaced now and then, so a day of cache.
+        '/videos/*',
+        '  Cache-Control: public, max-age=86400',
         '',
         // Alternate hostnames that serve the same files (www, *.pages.dev) are never indexed: only the canonical one.
         ...noindexHosts.flatMap((host) => [`https://${host}/*`, '  X-Robots-Tag: noindex, nofollow', '']),
