@@ -48,9 +48,10 @@ Igual que el sitio original: `noindex` por defecto. Con `VITE_INDEXABLE=true` el
 
 ## Tutoriales
 
-Página `/tutoriales` (`tutoriales.html`, `src/tutoriales/`, datos en `src/content/tutorials.ts`): los 12 videos de uso del panel, enlazada en el menú y en el pie de la página de inicio.
+Página `/tutoriales` (`tutoriales.html`, `src/tutoriales/`, datos en `src/content/tutorials.ts`): el video 00 «Inicio rápido» de la prueba gratis (en 16:9 y 9:16) y los 12 videos de uso del panel, enlazada en el menú y en el pie de la página de inicio.
 
 - **Videos**: copias 720p en `public/videos/tutoriales/` (unos 50 MB, **fuera de git**). El build falla si falta alguno. Se hacen desde la serie entregada (1080p) con:
   `ffmpeg -i tutorial_NN_….mp4 -vf scale=720:1280:flags=lanczos -c:v libx264 -preset slow -crf 24 -profile:v high -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart public/videos/tutoriales/tutorial_NN_….mp4`
-- **Portadas**: `src/assets/tutoriales/tutorial-NN.webp` (540×960, desde las miniaturas de la serie).
+  El video 00 de escritorio va con `scale=1280:720`.
+- **Portadas**: `src/assets/tutoriales/tutorial-NN.webp` (540×960, desde las miniaturas de la serie); las del 00 son `tutorial-00-escritorio.webp` (960×540) y `tutorial-00-movil.webp`.
 - Si cambia un video, actualiza su duración en `src/content/tutorials.ts`. Caché de los videos: un día (`/videos/*` en `_headers`).

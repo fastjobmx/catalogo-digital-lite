@@ -13,6 +13,8 @@ import p09 from '../assets/tutoriales/tutorial-09.webp'
 import p10 from '../assets/tutoriales/tutorial-10.webp'
 import p11 from '../assets/tutoriales/tutorial-11.webp'
 import p12 from '../assets/tutoriales/tutorial-12.webp'
+import q00d from '../assets/tutoriales/tutorial-00-escritorio.webp'
+import q00m from '../assets/tutoriales/tutorial-00-movil.webp'
 
 export type Tutorial = { n: string; title: string; summary: string; seconds: number; file: string; poster: string }
 
@@ -45,6 +47,17 @@ export const tutorials: Tutorial[] = [
   { n: '12', title: 'Sube muchos productos de una vez', seconds: 117, file: 'tutorial_12_sube_muchos_productos.mp4', poster: p12,
     summary: 'Importa tu lista en Excel, CSV o PDF y revisa la vista previa antes de guardar. O crea hasta doce productos a la vez desde fotos.' },
 ]
+
+/** Video 00, for owners who just started the 14-day free trial: one voice, two cuts (16:9 for a computer, 9:16 for a phone).
+ *  Recorded on 2026-12-04 on the local copy with a fictional trial store («Calzado Aurora»). Shown apart from the series. */
+export const quickStart = {
+  n: '00',
+  title: 'Inicio rápido: tu prueba gratis de 14 días',
+  seconds: 115.1,
+  summary: 'Crea tu cuenta, confirma tu correo y crea tu contraseña. Luego completa los 8 pasos de «Deja tu tienda lista para vender» y, si quieres seguir, activa tu plan sin perder nada.',
+  desktop: { file: 'tutorial_00_inicio_rapido_escritorio.mp4', poster: q00d },
+  mobile: { file: 'tutorial_00_inicio_rapido_movil.mp4', poster: q00m },
+}
 
 /** «1:26» */
 export const clock = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`

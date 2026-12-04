@@ -4,7 +4,7 @@ import { App } from './App'
 import { TermsPage } from './legal/TermsPage'
 import { ServicesPage } from './legal/ServicesPage'
 import { TutorialsPage } from './tutoriales/TutorialsPage'
-import { TUTORIAL_DIR, tutorials } from './content/tutorials'
+import { TUTORIAL_DIR, quickStart, tutorials } from './content/tutorials'
 import { AppV2 } from './v2/AppV2'
 
 /** Every prerendered page: the key is the HTML file in dist/ (see vite.config.ts and scripts/prerender.mjs). */
@@ -20,7 +20,7 @@ const pages: Record<string, () => ReactNode> = {
 
 export const pageFiles = Object.keys(pages)
 /** Video files the /tutoriales page plays (checked by scripts/prerender.mjs). */
-export const tutorialFiles = tutorials.map((t) => `${TUTORIAL_DIR}/${t.file}`)
+export const tutorialFiles = [quickStart.desktop.file, quickStart.mobile.file, ...tutorials.map((t) => t.file)].map((f) => `${TUTORIAL_DIR}/${f}`)
 
 export function render(file = 'index.html') {
   const page = pages[file]

@@ -1,9 +1,9 @@
-// /tutoriales: the 9 how-to videos for store owners, in the visual system of the home page (V2).
+// /tutoriales: the quick start of the free trial (video 00) and the 12 how-to videos for store owners, in the visual system of the home page (V2).
 // Plain <video> players (no autoplay, nothing downloaded until play); only one plays at a time.
 // Data in src/content/tutorials.ts.
 import { useEffect } from 'react'
 import { site, whatsappLink } from '../config/site'
-import { TUTORIAL_DIR, clock, totalMinutes, tutorials, type Tutorial } from '../content/tutorials'
+import { TUTORIAL_DIR, clock, quickStart, totalMinutes, tutorials, type Tutorial } from '../content/tutorials'
 import { NavV2 } from '../v2/NavV2'
 import { FooterV2 } from '../v2/FooterV2'
 import { Cta } from '../v2/ui'
@@ -15,9 +15,10 @@ const col = 'mx-auto w-full max-w-[64rem] px-5 sm:px-8'
 /** ISO 8601 duration: 85.8 → PT1M26S */
 const iso = (s: number) => `PT${Math.floor(Math.round(s) / 60)}M${Math.round(s) % 60}S`
 
-/** VideoObject per video (same titles, descriptions and lengths the page shows). */
+/** VideoObject per video (same titles, descriptions and lengths the page shows); video 00 with its computer cut. */
 function VideoData() {
-  const graph = tutorials.map((t) => ({
+  const all = [{ ...quickStart, file: quickStart.desktop.file, poster: quickStart.desktop.poster }, ...tutorials]
+  const graph = all.map((t) => ({
     '@type': 'VideoObject',
     name: `${t.n} · ${t.title} | Tutoriales TiendIA Exprés`,
     description: t.summary,
@@ -62,6 +63,42 @@ function Card({ t }: { t: Tutorial }) {
   )
 }
 
+/** Video 00: the 16:9 cut from the sm breakpoint up, the 9:16 cut on phones (preload="none": only the one played downloads). */
+function QuickStart() {
+  const q = quickStart
+  return (
+    <section aria-labelledby="inicio-rapido" className="pb-20 md:pb-28">
+      <div className={`${col} grid items-center gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]`}>
+        <div>
+          <video controls preload="none" playsInline poster={q.desktop.poster} width={1280} height={720} aria-labelledby="inicio-rapido"
+            className="hidden aspect-video h-auto w-full rounded-[1.25rem] bg-(--v2-surface) ring-1 ring-(--v2-line) sm:block">
+            <source src={`${TUTORIAL_DIR}/${q.desktop.file}`} type="video/mp4" />
+            <a href={`${TUTORIAL_DIR}/${q.desktop.file}`}>Ver el video «{q.title}»</a>
+          </video>
+          <video controls preload="none" playsInline poster={q.mobile.poster} width={720} height={1280} aria-labelledby="inicio-rapido"
+            className="mx-auto aspect-[9/16] h-auto w-full max-w-[22rem] rounded-[1.25rem] bg-(--v2-surface) ring-1 ring-(--v2-line) sm:hidden">
+            <source src={`${TUTORIAL_DIR}/${q.mobile.file}`} type="video/mp4" />
+            <a href={`${TUTORIAL_DIR}/${q.mobile.file}`}>Ver el video «{q.title}»</a>
+          </video>
+        </div>
+        <div>
+          <p className="text-[0.8125rem] font-semibold tabular-nums text-(--v2-subtle)">
+            Empieza aquí <span aria-hidden="true">·</span> Video {q.n} <span aria-hidden="true">·</span> <span className="sr-only">duración </span>{clock(q.seconds)}
+          </p>
+          <h2 id="inicio-rapido" className="mt-1 text-[clamp(1.5rem,2.4vw,2rem)] font-bold leading-[1.12] tracking-[-0.02em] text-(--v2-text)">{q.title}</h2>
+          <p className="mt-3 text-[1rem] leading-relaxed text-(--v2-muted)">{q.summary}</p>
+          <p className="mt-4 text-[0.9375rem] leading-relaxed text-(--v2-muted)">
+            ¿Lo quieres en el otro formato?{' '}
+            <a href={`${TUTORIAL_DIR}/${q.desktop.file}`} className="font-semibold text-(--v2-text) underline underline-offset-4">Para computador</a>{' '}
+            <span aria-hidden="true">·</span>{' '}
+            <a href={`${TUTORIAL_DIR}/${q.mobile.file}`} className="font-semibold text-(--v2-text) underline underline-offset-4">Para celular</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function TutorialsPage() {
   usePointerDepth()
   // One video at a time: starting one pauses the others.
@@ -93,7 +130,10 @@ export function TutorialsPage() {
           </div>
         </section>
 
-        <section aria-label="Videos" className="pb-24 md:pb-32">
+        <QuickStart />
+
+        <section aria-labelledby="serie" className="pb-24 md:pb-32">
+          <h2 id="serie" className={`${col} mb-8 text-[clamp(1.5rem,2.4vw,2rem)] font-bold leading-[1.12] tracking-[-0.02em] text-(--v2-text)`}>Los {tutorials.length} videos de la serie</h2>
           <ol className={`${col} grid gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-3`}>
             {tutorials.map((t) => <Card key={t.n} t={t} />)}
           </ol>
