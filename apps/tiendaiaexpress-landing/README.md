@@ -48,7 +48,7 @@ Igual que el sitio original: `noindex` por defecto. Con `VITE_INDEXABLE=true` el
 
 ## Tutoriales
 
-Página `/tutoriales` (`tutoriales.html`, `src/tutoriales/`, datos en `src/content/tutorials.ts`): los 9 videos de uso del panel, enlazada en el menú y en el pie de la página de inicio.
+Página `/tutoriales` (`tutoriales.html`, `src/tutoriales/`, datos en `src/content/tutorials.ts`): los 12 videos de uso del panel, enlazada en el menú y en el pie de la página de inicio.
 
 - **Videos**: copias 720p en `public/videos/tutoriales/` (unos 50 MB, **fuera de git**). El build falla si falta alguno. Se hacen desde la serie entregada (1080p) con:
   `ffmpeg -i tutorial_NN_….mp4 -vf scale=720:1280:flags=lanczos -c:v libx264 -preset slow -crf 24 -profile:v high -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart public/videos/tutoriales/tutorial_NN_….mp4`

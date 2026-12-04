@@ -1,4 +1,4 @@
-// The 9 how-to videos for store owners (page /tutoriales). Recorded on 2026-12-04 on a local copy of the panel
+// The 12 how-to videos for store owners (page /tutoriales). Recorded on 2026-12-04 on a local copy of the panel
 // with a fictional store («Paso Firme»). The videos are 720p copies served from the site itself
 // (public/videos/tutoriales/, not in git: see README «Tutoriales»); the posters are bundled assets.
 import p01 from '../assets/tutoriales/tutorial-01.webp'
@@ -10,6 +10,9 @@ import p06 from '../assets/tutoriales/tutorial-06.webp'
 import p07 from '../assets/tutoriales/tutorial-07.webp'
 import p08 from '../assets/tutoriales/tutorial-08.webp'
 import p09 from '../assets/tutoriales/tutorial-09.webp'
+import p10 from '../assets/tutoriales/tutorial-10.webp'
+import p11 from '../assets/tutoriales/tutorial-11.webp'
+import p12 from '../assets/tutoriales/tutorial-12.webp'
 
 export type Tutorial = { n: string; title: string; summary: string; seconds: number; file: string; poster: string }
 
@@ -35,6 +38,12 @@ export const tutorials: Tutorial[] = [
     summary: 'Sube un producto mandando fotos por chat. El asistente propone nombre y descripción, y no guarda nada sin tu OK.' },
   { n: '09', title: 'Cuatro consejos para tu tienda', seconds: 60.7, file: 'tutorial_09_cuatro_consejos.mp4', poster: p09,
     summary: 'Fotos cuadradas, textos concretos, el Resumen cada mañana y tu contraseña cambiada antes de compartir tu tienda.' },
+  { n: '10', title: 'Ordena tu tienda con categorías', seconds: 76.3, file: 'tutorial_10_ordena_con_categorias.mp4', poster: p10,
+    summary: 'Crea tus categorías, llénalas desde cada producto y desactiva las que ya no uses: tus productos no se borran.' },
+  { n: '11', title: 'De pendiente a entregado', seconds: 112, file: 'tutorial_11_de_pendiente_a_entregado.mp4', poster: p11,
+    summary: 'Confirma, prepara, despacha y entrega cada pedido. Al confirmar se descuentan las unidades; si cancelas, vuelven a tu inventario.' },
+  { n: '12', title: 'Sube muchos productos de una vez', seconds: 117, file: 'tutorial_12_sube_muchos_productos.mp4', poster: p12,
+    summary: 'Importa tu lista en Excel, CSV o PDF y revisa la vista previa antes de guardar. O crea hasta doce productos a la vez desde fotos.' },
 ]
 
 /** «1:26» */
